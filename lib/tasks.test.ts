@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { run } from "./run.js";
-import { parseMakefile, parsePackageScripts, taskArgv, taskFiles } from "./tasks.js";
+import { isWindowsPath, parseMakefile, parsePackageScripts, taskArgv, taskFiles } from "./tasks.js";
 
 it("finds task files near the root, shallow first", () => {
   expect(taskFiles(["src/a.ts", "frontend/package.json", "Makefile", "a/b/c/Makefile", "node_modules/x/package.json", "package.json"])).toEqual([
@@ -39,7 +39,7 @@ it("parses package.json scripts with their lines", () => {
   expect(parsePackageScripts("p.json", "{bad")).toEqual([]);
 });
 
-it("runs from the right folder, with the selected env first on PATH", async () => {
+it.skipIf(process.platform === "win32")("runs from the right folder, with the selected env first on PATH", async () => {
   const make = { file: "backend/Makefile", kind: "make" as const, name: "test", detail: "", line: 1 };
   expect(taskArgv(make, null)).toEqual(["make", "-C", "backend", "test"]);
   const npm = { file: "package.json", kind: "npm" as const, name: "dev", detail: "", line: 1 };
@@ -50,3 +50,21 @@ it("runs from the right folder, with the selected env first on PATH", async () =
   const out = await run(argv[0]!, [...argv.slice(1, 4), "/usr/bin/printenv", "PATH"], { cwd: "/" });
   expect(out.stdout.startsWith("/tmp/it's env/bin:")).toBe(true);
 });
+
+it("knows a Windows workspace by its root", () => {
+  expect(["C:\\code\\x", "d:/x", "\\\\server\\share"].map(isWindowsPath)).toEqual([true, true, true]);
+  expect(isWindowsPath("/home/c")).toBe(false);
+});
+
+it("quotes names for PowerShell, so a script name cannot run anything else", () => {
+  const argv = taskArgv({ file: "web/package.json", kind: "npm", name: "a'; calc; '", detail: "", line: 1 }, null, true);
+  expect(argv.at(-1)).toBe("& 'npm.cmd' '--prefix' 'web' 'run' 'a''; calc; '''; exit $LASTEXITCODE");
+});
+
+it.runIf(process.platform === "win32")("puts the selected env first on PATH and passes the exit code on, on Windows", async () => {
+  const argv = taskArgv({ file: "Makefile", kind: "make", name: "x", detail: "", line: 1 }, "C:\\it's env\\Scripts", true);
+  const script = argv.at(-1)!.replace(/& 'make' .*?;/, "$env:PATH.Split(';')[0]; cmd.exe /c exit 3;");
+  const out = await run(argv[0]!, [...argv.slice(1, -1), script], { cwd: "." });
+  expect(out.stdout.trim()).toBe("C:\\it's env\\Scripts");
+  expect(out.code).toBe(3);
+}, 20_000);

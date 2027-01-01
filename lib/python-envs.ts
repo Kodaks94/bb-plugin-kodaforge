@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { access, readdir, readFile, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { executableNames, prefixPython, venvBin, venvPython, WINDOWS } from "./platform.js";
 import { run } from "./run.js";
 
 export type EnvKind = "venv" | "uv" | "conda" | "pyenv" | "poetry" | "system";
@@ -28,6 +29,15 @@ export interface Deps {
 
 const exists = (p: string) => access(p).then(() => true, () => false);
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+/** Single-quoted for PowerShell, the shell BB's terminals use on Windows. */
+const psQuote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+/**
+ * The line that puts an environment first in a terminal. On Windows it sets PATH
+ * itself, as Activate.ps1 is blocked by PowerShell's default execution policy.
+ */
+const psActivate = (dir: string, bins: string[]) => `$env:VIRTUAL_ENV=${psQuote(dir)}; $env:PATH=${psQuote(`${bins.join(";")};`)}+$env:PATH`;
+const activateVenv = (dir: string) => (WINDOWS ? psActivate(dir, [venvBin(dir)]) : `source ${quote(path.join(venvBin(dir), "activate"))}`);
+const activatePrefix = (dir: string) => psActivate(dir, [dir, path.join(dir, "Library", "bin"), path.join(dir, "Scripts")]);
 const SKIP = new Set(["node_modules", ".git", "dist", "build", "__pycache__"]);
 
 async function venvKind(dir: string): Promise<EnvKind> {
@@ -66,7 +76,7 @@ export async function discoverPythonEnvs(root: string, deps: Deps = defaultDeps(
     candidates.push({ python, kind, name, local, activate });
 
   for (const dir of await workspaceVenvs(root)) {
-    add(path.join(dir, "bin", "python"), await venvKind(dir), path.relative(root, dir), true, `source ${quote(path.join(dir, "bin", "activate"))}`);
+    add(venvPython(dir), await venvKind(dir), path.relative(root, dir).split(path.sep).join("/"), true, activateVenv(dir));
   }
 
   const conda = await deps.find("conda");
@@ -74,15 +84,15 @@ export async function discoverPythonEnvs(root: string, deps: Deps = defaultDeps(
     const out = await deps.exec(conda, ["env", "list", "--json"], root).catch(() => null);
     try {
       for (const env of (JSON.parse(out?.stdout ?? "{}").envs ?? []) as string[]) {
-        add(path.join(env, "bin", "python"), "conda", `conda: ${path.basename(env)}`, false, `conda activate ${quote(env)}`);
+        add(prefixPython(env), "conda", `conda: ${path.basename(env)}`, false, WINDOWS ? activatePrefix(env) : `conda activate ${quote(env)}`);
       }
     } catch {
       // conda printed something that isn't JSON; skip conda
     }
   }
 
-  for (const dir of await children(path.join(deps.home, ".pyenv", "versions"))) {
-    add(path.join(dir, "bin", "python"), "pyenv", `pyenv: ${path.basename(dir)}`, false, `export PATH=${quote(path.join(dir, "bin"))}:"$PATH"`);
+  for (const dir of await children(path.join(deps.home, ".pyenv", ...(WINDOWS ? ["pyenv-win"] : []), "versions"))) {
+    add(prefixPython(dir), "pyenv", `pyenv: ${path.basename(dir)}`, false, WINDOWS ? activatePrefix(dir) : `export PATH=${quote(path.join(dir, "bin"))}:"$PATH"`);
   }
 
   // Poetry names cache envs "<name>-<hash>-py3.x"; the hash is from the project's real path.
@@ -92,11 +102,13 @@ export async function discoverPythonEnvs(root: string, deps: Deps = defaultDeps(
     if (!SKIP.has(path.basename(dir)) && (await exists(path.join(dir, "pyproject.toml")))) projects.push(dir);
   }
   for (const project of projects) {
-    const hash = createHash("sha256").update(await realpath(project).catch(() => project)).digest("base64url").slice(0, 8);
-    for (const cache of [path.join(deps.home, "Library", "Caches", "pypoetry", "virtualenvs"), path.join(deps.home, ".cache", "pypoetry", "virtualenvs")]) {
+    const real = await realpath(project).catch(() => project);
+    // Poetry lower-cases Windows paths before hashing them.
+    const hash = createHash("sha256").update(WINDOWS ? real.toLowerCase() : real).digest("base64url").slice(0, 8);
+    for (const cache of [path.join(deps.home, "AppData", "Local", "pypoetry", "Cache", "virtualenvs"), path.join(deps.home, "Library", "Caches", "pypoetry", "virtualenvs"), path.join(deps.home, ".cache", "pypoetry", "virtualenvs")]) {
       for (const dir of await children(cache)) {
         if (!path.basename(dir).includes(`-${hash}-py`)) continue;
-        add(path.join(dir, "bin", "python"), "poetry", `poetry: ${path.basename(dir)}`, false, `source ${quote(path.join(dir, "bin", "activate"))}`);
+        add(venvPython(dir), "poetry", `poetry: ${path.basename(dir)}`, false, activateVenv(dir));
       }
     }
   }
@@ -124,8 +136,8 @@ function defaultDeps(): Deps {
   return {
     exec: (cmd, args, cwd) => run(cmd, args, { cwd, timeoutMs: 15_000 }),
     find: async (name) => {
-      for (const dir of [...(process.env.PATH ?? "").split(path.delimiter), "/opt/homebrew/bin", "/usr/local/bin", path.join(homedir(), ".local", "bin"), "/opt/anaconda3/bin", path.join(homedir(), "miniconda3", "bin"), path.join(homedir(), "anaconda3", "bin")]) {
-        if (dir && (await exists(path.join(dir, name)))) return path.join(dir, name);
+      for (const dir of [...(process.env.PATH ?? "").split(path.delimiter), "/opt/homebrew/bin", "/usr/local/bin", path.join(homedir(), ".local", "bin"), "/opt/anaconda3/bin", path.join(homedir(), "miniconda3", "bin"), path.join(homedir(), "anaconda3", "bin"), ...["miniconda3", "anaconda3"].map((dir) => path.join(homedir(), dir, "Scripts"))]) {
+        for (const file of dir ? executableNames(name) : []) if (await exists(path.join(dir, file))) return path.join(dir, file);
       }
       return null;
     },

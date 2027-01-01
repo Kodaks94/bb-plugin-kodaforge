@@ -3,6 +3,30 @@
 All notable changes to KodaForge. Versions follow [semver](https://semver.org); BB installs
 them from the `vX.Y.Z` tags.
 
+## [0.8.0] - 2027-01-01
+
+### Added
+- **Project overview.** An empty editor now shows the project: uncommitted changes, branch and
+  sync state, problems, threads, recent commits, recent files and scripts, each one click away.
+- **Projects on BB's home screen**, with branch, changes, threads and last commit, each
+  opening in KodaForge.
+- **Windows support.** Language servers, the debugger, Python environments (venv, conda,
+  Poetry, pyenv-win), tasks, format on save and the Workflows panel now work on Windows.
+- Shortcuts are shown for your own keyboard (Ctrl+Shift+P, not ⌘⇧P), and Ctrl+PageUp/PageDown
+  switches tabs on Windows and Linux.
+- Cascadia Code and Consolas in the editor font list.
+
+### Changed
+- Koda stays out of the way by default. Settings > Interface > Show Koda brings him back to
+  the activity bar.
+- KodaForge reopens the workspace you used last.
+- The explorer says so when a project's folder cannot be read, where it used to stay empty.
+
+### Fixed
+- Definitions, problems, breakpoints and stack frames now find their files on Windows.
+- A project whose folder is gone no longer holds a request open for 30 seconds.
+- Stopping a language server or a timed-out command on Windows also stops what it started.
+
 ## [0.7.0] - 2026-11-04
 
 ### Added

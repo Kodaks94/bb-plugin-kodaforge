@@ -1,6 +1,7 @@
 // Phase 4: a small LSP client for Monaco. JSON-RPC over the plugin's WebSocket,
 // full-text document sync, and the providers the IDE needs. Types come from
 // vscode-languageserver-protocol (type-only, nothing is bundled from it).
+import { fromFileUri, toFileUri } from "../lib/file-uri";
 import type * as P from "vscode-languageserver-protocol";
 import type * as MonacoApi from "monaco-editor/esm/vs/editor/editor.api.js";
 import type { Monaco } from "./monaco";
@@ -25,19 +26,6 @@ export function lspLanguageId(path: string, monacoId: string): string {
   if (/\.tsx$/i.test(path)) return "typescriptreact";
   if (/\.jsx$/i.test(path)) return "javascriptreact";
   return monacoId;
-}
-
-/** file:// URI for a workspace-relative path, and back. */
-export function toFileUri(root: string, path: string): string {
-  const absolute = `${root.replace(/\/+$/, "")}/${path}`;
-  return `file://${absolute.split("/").map(encodeURIComponent).join("/")}`;
-}
-
-export function fromFileUri(root: string, uri: string): string | null {
-  if (!uri.startsWith("file://")) return null;
-  const absolute = decodeURIComponent(uri.slice("file://".length));
-  const base = root.replace(/\/+$/, "");
-  return absolute.startsWith(`${base}/`) ? absolute.slice(base.length + 1) : null;
 }
 
 class Connection {
@@ -207,7 +195,7 @@ export async function startLanguageClient(
       processId: null,
       rootUri,
       rootPath: root,
-      workspaceFolders: [{ uri: rootUri, name: root.split("/").pop() ?? "workspace" }],
+      workspaceFolders: [{ uri: rootUri, name: root.split(/[\\/]/).pop() ?? "workspace" }],
       capabilities: {
         textDocument: {
           synchronization: { didSave: true, dynamicRegistration: false },

@@ -52,6 +52,9 @@ export function parsePackageScripts(file: string, text: string): Task[] {
     }));
 }
 
+/** Whether a workspace root is on a Windows machine (the browser may be on another one). */
+export const isWindowsPath = (root: string) => /^(?:[A-Za-z]:[\\/]|\\\\)/.test(root);
+
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 /**
@@ -59,9 +62,16 @@ const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
  * selected, its bin folder goes first on PATH, which works for venv, uv, Poetry
  * and conda alike without sourcing activation scripts.
  */
-export function taskArgv(task: Task, envBin: string | null): string[] {
+export function taskArgv(task: Task, envBin: string | null, windows = false): string[] {
   const dir = task.file.includes("/") ? task.file.slice(0, task.file.lastIndexOf("/")) : ".";
   const command = task.kind === "make" ? ["make", "-C", dir, task.name] : ["npm", "--prefix", dir, "run", task.name];
+  if (windows) {
+    // npm is a .cmd file there, which a terminal cannot start by itself. Single quotes keep names literal.
+    const ps = (s: string) => `'${s.replace(/'/g, "''")}'`;
+    const [program, ...args] = command;
+    const call = `& ${ps(program === "npm" ? "npm.cmd" : program!)} ${args.map(ps).join(" ")}; exit $LASTEXITCODE`;
+    return ["powershell.exe", "-NoLogo", "-NoProfile", "-Command", envBin === null ? call : `$env:PATH=${ps(`${envBin};`)}+$env:PATH; ${call}`];
+  }
   if (envBin === null) return command;
   return ["/bin/sh", "-c", `PATH=${quote(envBin)}:"$PATH" exec "$@"`, "sh", ...command];
 }

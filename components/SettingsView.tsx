@@ -9,6 +9,11 @@ type Row = { key: keyof Settings; label: string; detail: string; labels?: Record
 
 const GROUPS: { title: string; icon: string; rows: Row[] }[] = [
   {
+    title: "Interface",
+    icon: "PanelLeft",
+    rows: [{ key: "showKoda", label: "Show Koda", detail: "Koda the bear in the activity bar, with tips and reactions to your work." }],
+  },
+  {
     title: "Files",
     icon: "FileText",
     rows: [

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { run } from "./run.js";
-import { branches, commit, discard, showFile, stage, stash, switchBranch, unstage } from "./git-ops.js";
+import { branches, commit, discard, recentCommits, showFile, stage, stash, switchBranch, unstage } from "./git-ops.js";
 import { parsePorcelain } from "./git-status.js";
 
 let root: string;
@@ -14,6 +14,8 @@ beforeAll(async () => {
   await run("git", ["init", "-q", "-b", "main"], { cwd: root });
   await run("git", ["config", "user.email", "t@example.com"], { cwd: root });
   await run("git", ["config", "user.name", "Test"], { cwd: root });
+  // Windows git turns \n into \r\n on checkout unless told not to.
+  await run("git", ["config", "core.autocrlf", "false"], { cwd: root });
   await writeFile(path.join(root, "a.txt"), "one\n");
   await writeFile(path.join(root, "-weird.txt"), "dash\n");
 });
@@ -82,4 +84,13 @@ describe("discard and stash", () => {
     expect(await stash(root, "drop", {})).toHaveLength(0);
     await expect(stash(root, "apply", { ref: "--all" })).rejects.toThrow(/Not a stash/);
   });
+});
+
+it("lists the latest commits, newest first, and nothing outside a repository", async () => {
+  const commits = await recentCommits(root, 2);
+  expect(commits.length).toBeGreaterThan(0);
+  expect(commits.length).toBeLessThanOrEqual(2);
+  expect(commits.at(-1)).toMatchObject({ author: "Test", hash: expect.stringMatching(/^[0-9a-f]{7,}$/) });
+  expect(Math.abs(Date.now() - commits[0]!.at)).toBeLessThan(5 * 60_000);
+  expect(await recentCommits(tmpdir(), 2)).toEqual([]);
 });

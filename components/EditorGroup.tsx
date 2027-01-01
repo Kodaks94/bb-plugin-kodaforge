@@ -8,6 +8,7 @@ import type { Documents } from "./use-documents";
 import type { Monaco } from "./monaco";
 import { DiffView } from "./DiffView";
 import { parseDiffKey } from "@/lib/diff-key";
+import { localKeys } from "@/lib/keys";
 import { FileIcon } from "./FileIcon";
 import { useHues } from "./colors";
 import type { Scope } from "../server";
@@ -45,7 +46,7 @@ function TabMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuIt
             }}
           >
             <span className="flex-1">{item.label}</span>
-            {item.keys ? <span className="text-muted-foreground">{item.keys}</span> : null}
+            {item.keys ? <span className="text-muted-foreground">{localKeys(item.keys)}</span> : null}
           </button>
         ),
       )}

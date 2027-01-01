@@ -77,6 +77,27 @@ export async function discard(root: string, tracked: readonly string[], untracke
   if (untracked.length > 0) await git(root, ["clean", "-f", "-q", "--", ...checkedPaths(root, untracked)]);
 }
 
+export interface Commit {
+  hash: string;
+  subject: string;
+  author: string;
+  /** Unix milliseconds. */
+  at: number;
+}
+
+/** The latest commits on HEAD, newest first; empty outside a repository or before the first commit. */
+export async function recentCommits(root: string, limit: number): Promise<Commit[]> {
+  const out = await run("git", ["log", `-${limit}`, "--format=%h%x00%s%x00%an%x00%ct"], { cwd: root, timeoutMs: 15_000 }).catch(() => null);
+  if (out === null || out.code !== 0) return [];
+  return out.stdout
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [hash, subject, author, seconds] = line.split("\0");
+      return { hash: hash!, subject: subject ?? "", author: author ?? "", at: Number(seconds) * 1000 };
+    });
+}
+
 export interface Stash {
   ref: string;
   message: string;

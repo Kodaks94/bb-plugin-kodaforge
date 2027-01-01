@@ -111,6 +111,11 @@ export const hostContract = defineRpcContract({
     input: rootInput,
     output: z.object({ current: z.string().nullable(), local: z.array(z.string()), remote: z.array(z.string()) }),
   },
+  gitLog: {
+    experimental_retryable: true,
+    input: rootInput.extend({ limit: z.number().int().min(1).max(50) }).strict(),
+    output: z.object({ commits: z.array(z.object({ hash: z.string(), subject: z.string(), author: z.string(), at: z.number() })) }),
+  },
   gitSwitch: {
     input: rootInput.extend({ name: z.string().min(1).max(250), create: z.boolean() }).strict(),
     output: z.object({ ok: z.boolean() }),
@@ -198,6 +203,8 @@ export const hostContract = defineRpcContract({
     input: rootInput,
     output: z.object({
       isRepo: z.boolean(),
+      /** The workspace folder itself is gone (moved or deleted). */
+      missing: z.boolean().optional(),
       branch: z.string().nullable(),
       upstream: z.string().nullable().optional(),
       ahead: z.number().optional(),

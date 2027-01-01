@@ -1,10 +1,12 @@
 // Host side of the language-server bridge: one process per workspace root and
 // language, started on demand, read through a numbered outbox the server pulls
 // from, and stopped after ten idle minutes.
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn } from "cross-spawn";
 import { access, constants } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { executableNames, killTree, venvBin, WINDOWS } from "./platform.js";
 import { encodeMessage, FrameDecoder } from "./lsp-framing.js";
 import { resolveTypeScriptServer, type ServerCommand } from "./ts-server.js";
 
@@ -30,22 +32,23 @@ const OUTBOX_LIMIT = 10_000;
 export async function findBinary(root: string, names: readonly string[]): Promise<string | null> {
   const dirs = [
     path.join(root, "node_modules", ".bin"),
-    path.join(root, ".venv", "bin"),
-    path.join(root, "venv", "bin"),
+    venvBin(path.join(root, ".venv")),
+    venvBin(path.join(root, "venv")),
     ...(process.env.PATH ?? "").split(path.delimiter),
-    "/opt/homebrew/bin",
-    "/usr/local/bin",
+    ...(WINDOWS ? [path.join(process.env.APPDATA ?? path.join(homedir(), "AppData", "Roaming"), "npm")] : ["/opt/homebrew/bin", "/usr/local/bin"]),
     path.join(homedir(), ".local", "bin"),
     path.join(homedir(), ".cargo", "bin"),
   ].filter(Boolean);
   for (const name of names) {
     for (const dir of dirs) {
-      const candidate = path.join(dir, process.platform === "win32" ? `${name}.cmd` : name);
-      try {
-        await access(candidate, constants.X_OK);
-        return candidate;
-      } catch {
-        // keep looking
+      for (const file of executableNames(name)) {
+        const candidate = path.join(dir, file);
+        try {
+          await access(candidate, constants.X_OK);
+          return candidate;
+        } catch {
+          // keep looking
+        }
       }
     }
   }
@@ -180,7 +183,7 @@ export class LspHost {
     this.sessions.delete(sessionId);
     session.closed ??= reason;
     this.wake(session);
-    session.child.kill();
+    killTree(session.child);
   }
 
   disposeAll(): void {
@@ -208,5 +211,5 @@ export class LspHost {
 }
 
 function spawnProcess(command: string, args: readonly string[], root: string): ChildProcessWithoutNullStreams {
-  return spawn(command, args, { cwd: root, stdio: ["pipe", "pipe", "pipe"], env: process.env });
+  return spawn(command, [...args], { cwd: root, stdio: ["pipe", "pipe", "pipe"], env: process.env, windowsHide: true }) as ChildProcessWithoutNullStreams;
 }

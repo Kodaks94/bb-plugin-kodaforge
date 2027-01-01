@@ -58,6 +58,7 @@ export function Explorer({
   const [includeHidden, setIncludeHidden] = useState(() => localStorage.getItem("ide:dotfiles") !== "0");
   const [entries, setEntries] = useState<{ path: string; kind: "file" | "directory" }[] | null>(null);
   const [truncated, setTruncated] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const [decorations, setDecorations] = useState<Map<string, Decoration>>(new Map());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
@@ -70,8 +71,12 @@ export function Explorer({
       (result) => {
         setEntries(result.entries);
         setTruncated(result.truncated);
+        setFailure(null);
       },
-      (error: Error) => log(`Could not list files: ${error.message}`),
+      (error: Error) => {
+        setFailure(error.message);
+        log(`Could not list files: ${error.message}`);
+      },
     );
     rpc.call("gitStatus", { scope }).then(
       (status) => setDecorations(decorateTree(status.entries)),
@@ -266,7 +271,7 @@ export function Explorer({
                 onClick={(event) => {
                   setSelected(node.path);
                   if (isDir) toggle(node.path);
-                  else onOpen(node.path, event.altKey || event.metaKey);
+                  else onOpen(node.path, event.altKey || event.metaKey || event.ctrlKey);
                 }}
                 onContextMenu={(event) => {
                   event.preventDefault();
@@ -315,6 +320,12 @@ export function Explorer({
             );
           })}
         </div>
+        {failure !== null ? (
+          <p role="alert" className="px-3 py-2 text-xs text-muted-foreground">
+            Could not list files. Check that the project folder still exists.
+            <span className="mt-1 block break-words">{failure}</span>
+          </p>
+        ) : null}
         {truncated ? (
           <p className="px-3 py-2 text-xs text-muted-foreground">
             Only the first 10,000 entries are shown. Add large folders to the IDE's Excluded directories setting.

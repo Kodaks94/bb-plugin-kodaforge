@@ -14,6 +14,7 @@
 
 | | |
 | --- | --- |
+| **Project overview** | Changes, branch, problems, threads, recent commits and scripts at a glance when no file is open |
 | **Code editor** | Monaco with tabs, up to four split editor groups, minimap, find and replace, and saves that never overwrite an agent's edit |
 | **Search everything (⌘P)** | Files, symbols, text in files and commands from one box; find in files and search and replace with a preview (⌘⇧F) |
 | **Language servers (LSP)** | Python (pyright, basedpyright) and TypeScript/JavaScript: completion, hover, go to definition, find references, rename, problems, format on save |
@@ -26,7 +27,8 @@
 | **Agents beside your code** | Agent chat, the project's threads and workflow runs in a right-hand panel (⌘⌥B), plus a workflow agent graph |
 | **Agent Network (⌘⇧A)** | The agents, workflow runs and MCP servers working on your project, and in **App** mode the AI architecture your code builds |
 | **Several projects at once** | One tab per workspace (checkouts, worktrees, thread workspaces); switching keeps files, terminals and the debugger alive |
-| **Koda** | A pixel bear cub who works, cheers after saves and commits, sweats over errors, and naps when you're idle |
+| **macOS, Linux and Windows** | Shortcuts are shown for your keyboard; below they are written for a Mac (⌘ is Ctrl, ⌥ is Alt, ⌃⌘ is Ctrl+Alt elsewhere) |
+| **Koda** | A pixel bear cub who reacts to your work. Off by default; turn him on in Settings > Interface |
 
 ![KodaForge: the explorer and a Python file in the editor](docs/images/editor.jpg)
 

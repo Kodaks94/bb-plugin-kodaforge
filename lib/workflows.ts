@@ -3,6 +3,8 @@
 // (.bb/workflows/<name>.js). Nothing else of the CLI is reachable from here.
 import { findBinary } from "./lsp-host.js";
 import { run } from "./run.js";
+import { WINDOWS } from "./platform.js";
+import { access } from "node:fs/promises";
 
 export interface WorkflowContext {
   projectId: string;
@@ -110,11 +112,18 @@ export function parseHistory(jsonl: string): RunHistory {
   return history;
 }
 
+/** BB_CLI names a script without an extension; Windows can only start the .cmd beside it. */
+export async function bbFromEnv(cli = process.env.BB_CLI, windows = WINDOWS): Promise<string | null> {
+  if (!cli) return null;
+  if (!windows || /\.(exe|cmd|bat)$/i.test(cli)) return cli;
+  return access(`${cli}.cmd`).then(() => `${cli}.cmd`, () => null);
+}
+
 export async function runWorkflowCommand(root: string, context: WorkflowContext, request: WorkflowAction): Promise<unknown> {
   if (request.action === "run" && context.threadId === null) {
     throw new Error("Pick a thread in the Chat panel first: a workflow reports back to a thread");
   }
-  const cli = process.env.BB_CLI ?? (await findBinary(root, ["bb"]));
+  const cli = (await bbFromEnv()) ?? (await findBinary(root, ["bb"]));
   if (cli === null) throw new Error("The bb CLI was not found on this machine");
   const env: Record<string, string> = { BB_PROJECT_ID: context.projectId };
   if (context.environmentId) env.BB_ENVIRONMENT_ID = context.environmentId;

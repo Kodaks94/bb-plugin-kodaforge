@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract, Scope } from "../server";
-import { fromFileUri } from "./lsp";
+import { relativeTo } from "@/lib/file-uri";
 
 export type DebugStatus = "idle" | "starting" | "running" | "stopped" | "terminated";
 
@@ -126,9 +126,9 @@ export function useDebugger(scope: Scope, root: string | null, log: (line: strin
     setConsoleLines((lines) => [...lines.slice(-1999), { category, text }]);
   }, []);
 
-  const abs = useCallback((path: string) => `${root!.replace(/\/+$/, "")}/${path}`, [root]);
+  const abs = useCallback((path: string) => `${root!.replace(/[\\/]+$/, "")}/${path}`, [root]);
   const rel = useCallback(
-    (sourcePath: string | undefined) => (sourcePath && root ? fromFileUri(root, `file://${encodeURI(sourcePath)}`) : null),
+    (sourcePath: string | undefined) => (sourcePath && root ? relativeTo(root, sourcePath) : null),
     [root],
   );
 

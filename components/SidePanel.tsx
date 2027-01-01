@@ -13,6 +13,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import type { ResolvedScope, rpcContract, Scope } from "../server";
 import { Icon } from "@/components/ui/icon";
+import { localKeys } from "@/lib/keys";
 import { useHues } from "./colors";
 import { RunGraph } from "./RunGraph";
 
@@ -82,7 +83,7 @@ export function SidePanel({
           </button>
         ))}
         <span className="flex-1" />
-        <button type="button" aria-label="Close side panel" title="Close (⌘⌥B)" className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onClose}>
+        <button type="button" aria-label="Close side panel" title={localKeys("Close (⌘⌥B)")} className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground" onClick={onClose}>
           <Icon name="X" className="size-3.5" />
         </button>
       </div>

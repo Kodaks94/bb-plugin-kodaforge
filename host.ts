@@ -68,6 +68,7 @@ export default experimental_defineHostEntry({
     gitUnstage: async ({ root, paths }) => (await gitOps.unstage(root, paths), { ok: true }),
     gitCommit: ({ root, message, all }) => gitOps.commit(root, message, all),
     gitBranches: ({ root }) => gitOps.branches(root),
+    gitLog: async ({ root, limit }) => ({ commits: await gitOps.recentCommits(root, limit) }),
     gitSwitch: async ({ root, name, create }) => (await gitOps.switchBranch(root, name, create), { ok: true }),
 
     gitDiscard: async ({ root, tracked, untracked }) => (await gitOps.discard(root, tracked, untracked), { ok: true }),
@@ -92,6 +93,7 @@ export default experimental_defineHostEntry({
     },
 
     gitStatus: async ({ root }, context) => {
+      if (!(await stat(root).then((info) => info.isDirectory(), () => false))) return { isRepo: false, missing: true, branch: null, entries: [] };
       const result = await run("git", ["status", "--porcelain=v1", "-z", "-b", "--untracked-files=all"], {
         cwd: root,
         signal: context.signal,
@@ -108,6 +110,8 @@ export default experimental_defineHostEntry({
         existing.renewedAt = Date.now();
         return { watching: true };
       }
+      // The native watcher waits for a folder that is not there until the call times out.
+      if (!(await stat(root).then((info) => info.isDirectory(), () => false))) return { watching: false };
       const subscription = await context.experimental_watch(
         { rootPath: root, ignoredPaths: [".git", ...ignored], debounceMs: 150, maxWaitMs: 1000 },
         async (event) => {

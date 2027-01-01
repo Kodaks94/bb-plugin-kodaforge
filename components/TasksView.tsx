@@ -7,22 +7,9 @@ import { Icon } from "@/components/ui/icon";
 import { FileIcon } from "./FileIcon";
 import { useHues } from "./colors";
 
-export function TasksView({
-  scope,
-  changeTick,
-  envName,
-  onRun,
-  onOpenAt,
-}: {
-  scope: Scope;
-  changeTick: number;
-  /** The Python environment tasks run with, shown so it's never a surprise. */
-  envName: string | null;
-  onRun(task: Task): void;
-  onOpenAt(path: string, line: number): void;
-}) {
+/** The workspace's Makefile targets and package.json scripts, reread when files change. */
+export function useTasks(scope: Scope, changeTick: number) {
   const rpc = useRpc<typeof rpcContract>();
-  const hues = useHues();
   const [tasks, setTasks] = useState<Task[] | null>(null);
 
   const load = useCallback(async () => {
@@ -44,6 +31,25 @@ export function TasksView({
     const timer = setTimeout(() => void load(), changeTick === 0 ? 0 : 600);
     return () => clearTimeout(timer);
   }, [load, changeTick]);
+  return { tasks, load };
+}
+
+export function TasksView({
+  scope,
+  changeTick,
+  envName,
+  onRun,
+  onOpenAt,
+}: {
+  scope: Scope;
+  changeTick: number;
+  /** The Python environment tasks run with, shown so it's never a surprise. */
+  envName: string | null;
+  onRun(task: Task): void;
+  onOpenAt(path: string, line: number): void;
+}) {
+  const hues = useHues();
+  const { tasks, load } = useTasks(scope, changeTick);
 
   const files = [...new Set((tasks ?? []).map((t) => t.file))];
   return (

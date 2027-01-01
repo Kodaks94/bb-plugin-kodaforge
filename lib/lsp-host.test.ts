@@ -5,13 +5,18 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { encodeMessage, FrameDecoder } from "./lsp-framing.js";
+import { executableNames } from "./platform.js";
 import { LspHost, withInitializationOptions } from "./lsp-host.js";
 
 let root: string;
 beforeAll(async () => {
   root = await mkdtemp(path.join(tmpdir(), "ide-lsp-"));
   await mkdir(path.join(root, "node_modules", ".bin"), { recursive: true });
-  const bin = path.join(root, "node_modules", ".bin", "typescript-language-server");
+  // The project's own TypeScript 5, so the test does not depend on a global one.
+  await mkdir(path.join(root, "node_modules", "typescript", "lib"), { recursive: true });
+  await writeFile(path.join(root, "node_modules", "typescript", "package.json"), JSON.stringify({ version: "5.6.3" }));
+  await writeFile(path.join(root, "node_modules", "typescript", "lib", "tsserver.js"), "");
+  const bin = path.join(root, "node_modules", ".bin", executableNames("typescript-language-server").at(-1)!);
   await writeFile(bin, "#!/bin/sh\n");
   await chmod(bin, 0o755);
 });

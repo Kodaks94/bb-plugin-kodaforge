@@ -1,4 +1,5 @@
-import { spawn } from "node:child_process";
+import { spawn } from "cross-spawn";
+import { killTree } from "./platform.js";
 
 export interface RunResult {
   code: number | null;
@@ -7,7 +8,8 @@ export interface RunResult {
 }
 
 /**
- * Run a program without a shell, in `cwd`, with a time and output cap. Host-side
+ * Run a program without a shell, in `cwd`, with a time and output cap (cross-spawn
+ * also runs Windows .cmd wrappers, with their arguments escaped). Host-side
  * only: every caller passes the workspace root as `cwd`.
  */
 export function run(
@@ -24,14 +26,15 @@ export function run(
       stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", ...options.env },
       signal: options.signal,
+      windowsHide: true,
     });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     let size = 0;
-    const timer = setTimeout(() => child.kill("SIGKILL"), options.timeoutMs ?? 30_000);
+    const timer = setTimeout(() => killTree(child, "SIGKILL"), options.timeoutMs ?? 30_000);
     child.stdout!.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > maxBytes) child.kill("SIGKILL");
+      if (size > maxBytes) killTree(child, "SIGKILL");
       else out.push(chunk);
     });
     child.stderr!.on("data", (chunk: Buffer) => err.push(chunk));

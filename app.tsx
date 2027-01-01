@@ -10,6 +10,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import type { rpcContract, Scope, WorkspaceOption } from "./server";
 import { groupWorkspaces } from "@/lib/workspaces";
+import { HomeProjects } from "@/components/HomeProjects";
 import { Workbench } from "@/components/Workbench";
 import { KodaIcon } from "@/components/KodaIcon";
 import { Icon } from "@/components/ui/icon";
@@ -23,6 +24,7 @@ function parseScope(subPath: string): Scope | null {
   return (kind === "project" || kind === "environment" || kind === "thread") && id ? { kind, id } : null;
 }
 
+const LAST_KEY = "kodaforge:last-workspace";
 const OPEN_KEY = "kodaforge:open-workspaces";
 
 // Which open workspaces have unsaved edits. Kept outside React state on purpose: a
@@ -60,7 +62,9 @@ function IdePage({ subPath }: PluginNavPanelProps) {
   }, [rpc]);
 
   const routed = parseScope(subPath);
-  const fallback = workspaces?.[0]?.ref ?? null;
+  // Without a workspace in the address, reopen the one used last, if it still exists.
+  const last = localStorage.getItem(LAST_KEY);
+  const fallback = (workspaces?.find((w) => `${w.ref.kind}/${w.ref.id}` === last) ?? workspaces?.[0])?.ref ?? null;
   const activeScope = routed ?? fallback;
   const active = activeScope === null ? null : `${activeScope.kind}/${activeScope.id}`;
 
@@ -69,6 +73,7 @@ function IdePage({ subPath }: PluginNavPanelProps) {
   const previous = useRef<string | null>(null);
   useEffect(() => {
     if (active === null) return;
+    localStorage.setItem(LAST_KEY, active);
     setOpen((list) => openTab(list, active, previous.current));
     previous.current = active;
   }, [active]);
@@ -267,6 +272,7 @@ function ThreadIde({ threadId }: ExperimentalThreadTabProps) {
 
 export default definePluginApp((app) => {
   app.experimental_icons.register({ name: "KodaBear", component: KodaIcon });
+  app.slots.homepageSection({ id: "projects", title: "Projects", component: () => <HomeProjects panelPath={PANEL_PATH} /> });
   app.slots.navPanel({
     id: "forge",
     title: "KodaForge",

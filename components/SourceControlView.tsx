@@ -7,6 +7,7 @@ import { decorationOf, type GitEntry } from "@/lib/git-status";
 import type { DiffSide } from "@/lib/diff-key";
 import { Icon } from "@/components/ui/icon";
 import { InputBox } from "./Palette";
+import { localKeys } from "@/lib/keys";
 import { FileIcon } from "./FileIcon";
 
 const COLOR_KEY: Record<string, [string, string]> = {
@@ -249,7 +250,7 @@ export function SourceControlView({
           value={message}
           rows={3}
           aria-label="Commit message"
-          placeholder={`Message (⌘Enter to commit on "${status.branch ?? "HEAD"}")`}
+          placeholder={localKeys(`Message (⌘Enter to commit on "${status.branch ?? "HEAD"}")`)}
           className="resize-y rounded border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
           onChange={(event) => setMessage(event.target.value)}
           onKeyDown={(event) => {

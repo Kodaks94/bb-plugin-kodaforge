@@ -174,6 +174,10 @@ export const rpcContract = defineRpcContract({
     input: z.object({ scope: scopeSchema }).strict(),
     output: z.object({ current: z.string().nullable(), local: z.array(z.string()), remote: z.array(z.string()) }),
   },
+  scmLog: {
+    input: z.object({ scope: scopeSchema }).strict(),
+    output: hostContract.gitLog.output,
+  },
   scmSwitch: {
     input: z.object({ scope: scopeSchema, name: z.string().min(1).max(250), create: z.boolean() }).strict(),
     output: z.object({ ok: z.boolean() }),
@@ -603,6 +607,10 @@ export default async function plugin(bb: BbPluginApi) {
       const result = await host.call("gitCommit", { root: resolved.root, message, all }, { hostId: resolved.hostId });
       bb.log.info(`commit in ${resolved.root}: ${result.summary}`);
       return result;
+    },
+    async scmLog({ scope }) {
+      const resolved = await target(scope);
+      return host.call("gitLog", { root: resolved.root, limit: 6 }, { hostId: resolved.hostId });
     },
     async scmBranches({ scope }) {
       const resolved = await target(scope);

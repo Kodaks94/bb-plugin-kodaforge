@@ -14,7 +14,7 @@ const pkg = async (dir: string, version: string, files: string[]) => {
     await chmod(path.join(dir, file), 0o755);
   }
 };
-const native = `node_modules/@typescript/typescript-${process.platform}-${process.arch}/lib/tsc`;
+const native = `node_modules/@typescript/typescript-${process.platform}-${process.arch}/lib/${process.platform === "win32" ? "tsc.exe" : "tsc"}`;
 
 beforeAll(async () => {
   base = await mkdtemp(path.join(tmpdir(), "ide-ts-"));

@@ -5,6 +5,8 @@
 export const SETTINGS_KEY = "kodaforge:settings";
 
 export const DEFAULT_SETTINGS = {
+  // Interface
+  showKoda: false,
   // Files
   autoSave: "off" as "off" | "afterDelay" | "onFocusChange",
   autoSaveDelay: 1000,
@@ -13,7 +15,7 @@ export const DEFAULT_SETTINGS = {
   insertFinalNewline: false,
   // Editor
   fontSize: 13,
-  fontFamily: "default" as "default" | "JetBrains Mono" | "Fira Code" | "SF Mono" | "Menlo",
+  fontFamily: "default" as "default" | "JetBrains Mono" | "Fira Code" | "Cascadia Code" | "Consolas" | "SF Mono" | "Menlo",
   fontLigatures: false,
   tabSize: 4 as 2 | 4 | 8,
   insertSpaces: true,
@@ -40,7 +42,7 @@ type Range = { key: keyof Settings; min: number; max: number };
 /** Allowed values for the settings that aren't free booleans. */
 export const CHOICES: Choice[] = [
   { key: "autoSave", options: ["off", "afterDelay", "onFocusChange"] },
-  { key: "fontFamily", options: ["default", "JetBrains Mono", "Fira Code", "SF Mono", "Menlo"] },
+  { key: "fontFamily", options: ["default", "JetBrains Mono", "Fira Code", "Cascadia Code", "Consolas", "SF Mono", "Menlo"] },
   { key: "tabSize", options: [2, 4, 8] },
   { key: "wordWrap", options: ["off", "on"] },
   { key: "lineNumbers", options: ["on", "relative", "off"] },
@@ -90,6 +92,8 @@ const FONT_STACKS: Record<Settings["fontFamily"], string | undefined> = {
   default: undefined,
   "JetBrains Mono": "'JetBrains Mono', ui-monospace, Menlo, monospace",
   "Fira Code": "'Fira Code', ui-monospace, Menlo, monospace",
+  "Cascadia Code": "'Cascadia Code', Consolas, monospace",
+  Consolas: "Consolas, monospace",
   "SF Mono": "'SF Mono', ui-monospace, Menlo, monospace",
   Menlo: "Menlo, ui-monospace, monospace",
 };

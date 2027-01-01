@@ -35,7 +35,10 @@ import { useDebugger } from "./debugger";
 import { DebugConsole, DebugToolbar, DebugView } from "./DebugView";
 import { TasksView } from "./TasksView";
 import { SearchEverywhere, type TextHit } from "./SearchEverywhere";
-import { taskArgv, type Task } from "@/lib/tasks";
+import { Overview } from "./Overview";
+import { IS_MAC as isMac, localKeys } from "@/lib/keys";
+import { addRecent, parseRecent } from "@/lib/recent-files";
+import { isWindowsPath, taskArgv, type Task } from "@/lib/tasks";
 import type { Hue } from "@/lib/file-colors";
 import { remapPath } from "@/lib/editor-state";
 import { cleanupOnSave, editorOptions } from "@/lib/settings";
@@ -89,8 +92,6 @@ const CHROME_CSS = `
 
 /** The workbench the user touched last; it owns shortcuts that land on the bare page body. */
 let lastActiveWorkbench: symbol | null = null;
-
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 export function Workbench({
   scope,
@@ -311,12 +312,19 @@ export function Workbench({
     }
   });
 
+  const recentKey = `kodaforge:recent:${scope.kind}:${scope.id}`;
+  const [recent, setRecent] = useState(() => parseRecent(localStorage.getItem(recentKey)));
+  useEffect(() => {
+    localStorage.setItem(recentKey, JSON.stringify(recent));
+  }, [recentKey, recent]);
+
   const openFile = useCallback(
     async (path: string, toSide = false) => {
       try {
         if (await docs.open(path)) {
           trackedPaths.current.add(path);
           dispatch({ type: "open", path, toSide });
+          setRecent((list) => addRecent(list, path));
         }
       } catch (error) {
         log(`Could not open ${path}: ${(error as Error).message}`);
@@ -496,9 +504,9 @@ export function Workbench({
 
   const runTask = async (task: Task) => {
     const api = await terminalApi();
-    const envBin = pyEnv ? pyEnv.python.slice(0, pyEnv.python.lastIndexOf("/")) : null;
+    const envBin = pyEnv ? pyEnv.python.replace(/[\\/][^\\/]*$/, "") : null;
     log(`Running ${task.kind === "make" ? "make" : "npm run"} ${task.name}${pyEnv ? ` with ${pyEnv.name}` : ""}`);
-    await api?.run(taskArgv(task, envBin), `${task.kind === "make" ? "make" : "npm"} ${task.name}`);
+    await api?.run(taskArgv(task, envBin, resolved !== null && isWindowsPath(resolved.root)), `${task.kind === "make" ? "make" : "npm"} ${task.name}`);
     markFilesStale();
   };
 
@@ -528,10 +536,10 @@ export function Workbench({
           {
             id: "+venv",
             label: "+ Create a .venv in this workspace",
-            detail: "python3 -m venv .venv, in a terminal",
+            detail: "python -m venv .venv, in a terminal",
             run: () =>
               void terminalApi()
-                .then((api) => api?.run(["python3", "-m", "venv", ".venv"], "python -m venv .venv"))
+                .then((api) => api?.run([resolved !== null && isWindowsPath(resolved.root) ? "python" : "python3", "-m", "venv", ".venv"], "python -m venv .venv"))
                 .then(() => loadPythonEnvs()),
           },
           { id: "rescan", label: "Rescan environments", run: () => void loadPythonEnvs() },
@@ -635,9 +643,10 @@ export function Workbench({
 
   const onKeyDownCapture = (event: React.KeyboardEvent) => {
     // Debugging keys, as in VS Code.
-    if (/^F(5|6|9|10|11)$/.test(event.key) && !event.altKey && !event.ctrlKey) {
+    const restart = event.key === "F5" && event.shiftKey && (isMac ? event.metaKey : event.ctrlKey);
+    if (/^F(5|6|9|10|11)$/.test(event.key) && !event.altKey && (!event.ctrlKey || restart)) {
       const k = event.key;
-      if (k === "F5" && event.shiftKey && event.metaKey) void debug.restart();
+      if (restart) void debug.restart();
       else if (k === "F5" && event.shiftKey) void debug.stop();
       else if (k === "F5" && debug.status === "stopped") void debug.step("continue");
       else if (k === "F5" && !debug.active) {
@@ -666,6 +675,7 @@ export function Workbench({
     // Editor tabs, as in VS Code: ⌃Tab cycles, ⌃⌘←/→ moves a tab between groups, ⌥⌘←/→ switches tabs.
     let tabKey = true;
     if (event.ctrlKey && event.key === "Tab") dispatch({ type: "cycle", delta: event.shiftKey ? -1 : 1 });
+    else if (!isMac && event.ctrlKey && !event.altKey && (event.key === "PageDown" || event.key === "PageUp")) dispatch({ type: "cycle", delta: event.key === "PageDown" ? 1 : -1 });
     else if ((isMac ? event.ctrlKey && event.metaKey : event.ctrlKey && event.altKey) && (event.key === "ArrowRight" || event.key === "ArrowLeft"))
       dispatch({ type: "moveActive", delta: event.key === "ArrowRight" ? 1 : -1 });
     else if (mod && event.altKey && !event.ctrlKey && (event.key === "ArrowRight" || event.key === "ArrowLeft"))
@@ -894,13 +904,6 @@ export function Workbench({
     >
       <style>{CHROME_CSS}</style>
       <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border bg-muted/30 pl-3 pr-1.5">
-        <span className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight">
-          <span style={{ color: hues.orange }} className="flex">
-            <KodaIcon className="size-4" />
-          </span>
-          KodaForge
-        </span>
-        <span className="h-4 w-px bg-border" />
         <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
           {header ?? (
             <span className="truncate" title={resolved.root}>
@@ -972,7 +975,7 @@ export function Workbench({
               <HoverLabel text={label} />
             </button>
           ))}
-          <KodaButton mood={mood} />
+          {settings.showKoda ? <KodaButton mood={mood} /> : null}
         </nav>
         <PanelGroup orientation="horizontal" className="min-w-0 flex-1">
           {view !== null ? (
@@ -1058,7 +1061,35 @@ export function Workbench({
                         onCursor={setCursor}
                         requestClose={requestClose}
                         onGutterClick={(path, line) => debug.toggleBreakpoint(path, line)}
-                        welcome={index === 0 ? <Welcome mood={mood} onChat={() => openSide("chat")} /> : undefined}
+                        welcome={
+                          index === 0 ? (
+                            <Overview
+                              scope={scope}
+                              workspace={resolved}
+                              changeTick={changeTick}
+                              errors={errors}
+                              warnings={warnings}
+                              recent={recent}
+                              onOpenFile={(path) => void openFile(path)}
+                              onOpenDiff={(key) => dispatch({ type: "open", path: key })}
+                              onShow={(what) => {
+                                if (what === "files") setPalette("files");
+                                else if (what === "problems") setPanel("problems");
+                                else if (what === "threads") openSide("threads");
+                                else setView(what);
+                              }}
+                              onOpenThread={(id) => {
+                                setChatThreadId(id);
+                                openSide("chat");
+                              }}
+                              onNewChat={() => {
+                                setChatThreadId(null);
+                                openSide("chat");
+                              }}
+                              onRun={(task) => void runTask(task)}
+                            />
+                          ) : undefined
+                        }
                         groupCount={state.groups.length}
                         renderView={(key) =>
                           key === AGENTS_TAB && resolved !== null ? (
@@ -1150,7 +1181,7 @@ export function Workbench({
         ) : null}
         <button
           type="button"
-          title="Toggle Terminal (⌃`)"
+          title={localKeys("Toggle Terminal (⌃`)")}
           className={`flex items-center gap-1 hover:text-foreground ${panel === "terminal" ? "text-foreground" : ""}`}
           onClick={() => setPanel((p) => (p === "terminal" ? null : "terminal"))}
         >
@@ -1415,8 +1446,8 @@ function LayoutButton({ icon, label, active, onClick }: { icon: string; label: s
   return (
     <button
       type="button"
-      title={label}
-      aria-label={label}
+      title={localKeys(label)}
+      aria-label={localKeys(label)}
       aria-pressed={active}
       className={`flex size-7 items-center justify-center rounded-md hover:bg-muted ${active ? "text-foreground" : "text-muted-foreground"}`}
       onClick={onClick}
@@ -1456,50 +1487,9 @@ function KodaButton({ mood }: { mood: Parameters<typeof Koda>[0]["mood"] }) {
       </button>
       {tip !== null ? (
         <div role="status" className="absolute bottom-1 left-11 z-40 w-56 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-[0_6px_24px_rgba(0,0,0,0.18)]">
-          <span className="font-semibold">Koda says:</span> {TIPS[tip]}
+          <span className="font-semibold">Koda says:</span> {localKeys(TIPS[tip]!)}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-const SHORTCUTS: [string, string][] = [
-  ["Open a file", "⌘P"],
-  ["Run a command", "⌘⇧P"],
-  ["Find in files", "⌘⇧F"],
-  ["Toggle terminal", "⌃`"],
-  ["Chat with an agent", "⌘⌥B"],
-  ["Split editor", "⌘\\"],
-];
-
-function Welcome({ mood, onChat }: { mood: Parameters<typeof Koda>[0]["mood"]; onChat(): void }) {
-  const hues = useHues();
-  return (
-    <div className="flex min-h-full items-center justify-center p-8">
-      <div className="flex w-full max-w-sm flex-col items-center text-center">
-        <Koda mood={mood} size={88} />
-        <h1 className="mt-4 text-xl font-semibold tracking-tight">KodaForge</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{MOOD_LINES[mood]}</p>
-        <dl className="mt-6 w-full divide-y divide-border rounded-lg border border-border text-[13px]">
-          {SHORTCUTS.map(([label, keys]) => (
-            <div key={label} className="flex items-center justify-between px-3 py-1.5">
-              <dt className="text-muted-foreground">{label}</dt>
-              <dd>
-                <kbd className="rounded border border-border bg-muted/50 px-1.5 py-px font-sans text-xs">{keys}</kbd>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <button
-          type="button"
-          className="mt-4 flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium hover:opacity-90"
-          style={{ background: hues.blue, color: "var(--background)" }}
-          onClick={onChat}
-        >
-          <Icon name="MessageSquare" className="size-4" />
-          Chat with an agent about this code
-        </button>
-      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 // variables, the call stack and breakpoints. The Debug Console is below.
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
+import { localKeys } from "@/lib/keys";
 import { useHues } from "./colors";
 import { FileIcon } from "./FileIcon";
 import type { Debugger, Variable } from "./debugger";
@@ -26,7 +27,7 @@ export function DebugToolbar({ debug }: { debug: Debugger }) {
         <button
           key={button.label}
           type="button"
-          title={button.label}
+          title={localKeys(button.label)}
           aria-label={button.label}
           disabled={button.disabled}
           className="flex size-6 items-center justify-center rounded hover:bg-muted disabled:opacity-30"

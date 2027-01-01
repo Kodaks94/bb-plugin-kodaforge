@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { workflowArgv } from "./workflows.js";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { bbFromEnv, workflowArgv } from "./workflows.js";
 
 it("builds only the allowed workflow commands, validating every value", () => {
   expect(workflowArgv({ action: "list" })).toEqual(["workflows", "list", "--limit", "30", "--json"]);
@@ -33,4 +36,18 @@ it("reads history pages into phases and agent calls, without prompts or results"
   ]);
   expect(h.nextCursor).toBe(3);
   expect(JSON.stringify(h)).not.toContain("SECRET");
+});
+
+it("finds the bb command Windows can start from BB_CLI's extensionless path", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "ide-bb-"));
+  const cli = path.join(dir, "bb");
+  try {
+    expect(await bbFromEnv(cli, true)).toBeNull();
+    await writeFile(`${cli}.cmd`, "");
+    expect(await bbFromEnv(cli, true)).toBe(`${cli}.cmd`);
+    expect(await bbFromEnv(cli, false)).toBe(cli);
+    expect(await bbFromEnv("", true)).toBeNull();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

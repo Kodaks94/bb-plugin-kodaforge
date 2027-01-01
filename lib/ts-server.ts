@@ -29,8 +29,8 @@ async function majorVersion(packageDir: string): Promise<number | null> {
 export async function nativeExecutable(packageDir: string, platform = process.platform, arch = process.arch): Promise<string | null> {
   const name = `typescript-${platform}-${arch}`;
   for (const candidate of [
-    path.join(packageDir, "node_modules", "@typescript", name, "lib", "tsc"),
-    path.join(packageDir, "..", "@typescript", name, "lib", "tsc"),
+    path.join(packageDir, "node_modules", "@typescript", name, "lib", platform === "win32" ? "tsc.exe" : "tsc"),
+    path.join(packageDir, "..", "@typescript", name, "lib", platform === "win32" ? "tsc.exe" : "tsc"),
   ]) {
     if (await exists(candidate)) return candidate;
   }

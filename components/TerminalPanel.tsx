@@ -10,6 +10,7 @@ import "@xterm/xterm/css/xterm.css";
 import { experimental_useCodeTheme, useSdk } from "@get-bb/plugin-sdk/app";
 import type { ResolvedScope } from "../server";
 import { Icon } from "@/components/ui/icon";
+import { IS_MAC, localKeys } from "@/lib/keys";
 import { useHues } from "./colors";
 import { useSettings } from "./use-settings";
 import { parseSettings, SETTINGS_KEY } from "@/lib/settings";
@@ -220,7 +221,7 @@ export const TerminalPanel = forwardRef<
             disabled={shown.length >= MAX_SPLITS || layout.focused === null}
             onClick={() => void create(true)}
           />
-          <ToolButton icon="Edit" label="Clear Terminal (⌘K)" disabled={layout.focused === null} onClick={() => layout.focused && liveTerminal(layout.focused)?.clear()} />
+          <ToolButton icon="Edit" label={IS_MAC ? "Clear Terminal (⌘K)" : "Clear Terminal"} disabled={layout.focused === null} onClick={() => layout.focused && liveTerminal(layout.focused)?.clear()} />
           <ToolButton icon="Trash2" label="Kill Terminal" disabled={layout.focused === null} onClick={() => layout.focused && void kill(layout.focused)} />
           <span className="flex-1" />
           <ToolButton icon={maximized ? "Minimize2" : "Maximize2"} label={maximized ? "Restore Panel Size" : "Maximize Panel"} onClick={onToggleMaximize} />
@@ -294,8 +295,8 @@ function ToolButton({ icon, label, onClick, disabled }: { icon: string; label: s
   return (
     <button
       type="button"
-      title={label}
-      aria-label={label}
+      title={localKeys(label)}
+      aria-label={localKeys(label)}
       disabled={disabled}
       className="flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
       onClick={onClick}
